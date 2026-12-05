@@ -5,6 +5,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -28,7 +31,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install containerlab
-        run: bash -c "$(curl -sL https://get.containerlab.dev)"
+        # Pinned release, checked against its published SHA-256, instead of piping an install script into bash.
+        env:
+          CLAB_VERSION: 0.83.0
+          CLAB_SHA256: 679bce04e29f9f96784b6415d04675bb57ab52ffac3a63277f6157ee3635b998
+        run: |
+          deb="containerlab_${CLAB_VERSION}_linux_amd64.deb"
+          curl -fsSLo "$deb" "https://github.com/srl-labs/containerlab/releases/download/v${CLAB_VERSION}/$deb"
+          echo "$CLAB_SHA256  $deb" | sha256sum -c -
+          sudo apt-get install -y "./$deb"
+          containerlab version
       - name: Deploy lab
         run: sudo containerlab deploy -t topology.clab.yml
       - name: Smoke test

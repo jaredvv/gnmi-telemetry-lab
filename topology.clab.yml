@@ -86,8 +86,7 @@ topology:
         - telemetry/grafana/dashboards:/var/lib/grafana/dashboards:ro
       env:
         GF_AUTH_ANONYMOUS_ENABLED: "true"
-        GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
-        GF_AUTH_DISABLE_LOGIN_FORM: "true"
+        GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer   # sign in as admin/admin to edit
       ports:
         - 3000:3000
 

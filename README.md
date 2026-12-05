@@ -47,7 +47,7 @@ sudo containerlab destroy -t topology.clab.yml --cleanup
 
 | UI | URL |
 |---|---|
-| Grafana (anonymous admin) | http://localhost:3000 → *Network / Fabric Overview* |
+| Grafana (anonymous read-only; admin/admin to edit) | http://localhost:3000 → *Network / Fabric Overview* |
 | Prometheus | http://localhost:9090 |
 | Alertmanager | http://localhost:9093 |
 | Raw collector metrics | http://localhost:9804/metrics |
