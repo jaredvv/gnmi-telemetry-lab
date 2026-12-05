@@ -44,9 +44,12 @@ jobs:
             sleep 10
           done
           echo "expected alerts never fired"; exit 1
-      - name: Collector logs on failure
+      - name: Collector logs and raw metrics on failure
         if: failure()
-        run: docker logs clab-telemetry-gnmic 2>&1 | tail -n 100
+        run: |
+          docker logs clab-telemetry-gnmic 2>&1 | tail -n 40
+          echo "--- metric names exported by gnmic ---"
+          curl -s http://localhost:9804/metrics | grep -v '^#' | cut -d'{' -f1 | sort -u | head -n 60
       - name: Destroy lab
         if: always()
         run: sudo containerlab destroy -t topology.clab.yml --cleanup

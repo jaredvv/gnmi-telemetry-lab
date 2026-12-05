@@ -4,5 +4,5 @@ datasources:
     uid: prometheus
     type: prometheus
     access: proxy
-    url: http://clab-telemetry-prometheus:9090
+    url: http://172.80.80.42:9090
     isDefault: true

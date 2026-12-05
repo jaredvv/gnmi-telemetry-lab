@@ -19,7 +19,7 @@ import urllib.parse
 import urllib.request
 from typing import Callable
 
-DEVICES = {"clab-telemetry-spine1:57400", "clab-telemetry-leaf1:57400", "clab-telemetry-leaf2:57400"}
+DEVICES = {"spine1", "leaf1", "leaf2"}  # gnmic target names (the `source` label)
 EXPECTED_BGP_SESSIONS = 4  # spine sees 2 leaves, each leaf sees the spine
 
 

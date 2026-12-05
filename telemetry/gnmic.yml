@@ -7,10 +7,12 @@ skip-verify: true             # lab devices use self-signed certs
 encoding: json_ietf
 log: true
 
+# Static mgmt IPs from topology.clab.yml. Container names don't resolve
+# reliably on the lab's management network. `name` becomes the `source` label.
 targets:
-  clab-telemetry-spine1:57400: {}
-  clab-telemetry-leaf1:57400: {}
-  clab-telemetry-leaf2:57400: {}
+  172.80.80.11:57400: {name: spine1}
+  172.80.80.21:57400: {name: leaf1}
+  172.80.80.22:57400: {name: leaf2}
 
 subscriptions:
   if_stats:
