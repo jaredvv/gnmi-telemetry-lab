@@ -1,0 +1,26 @@
+set / interface ethernet-1/1 admin-state enable
+set / interface ethernet-1/1 description "to client1"
+set / interface ethernet-1/1 subinterface 0 ipv4 admin-state enable
+set / interface ethernet-1/1 subinterface 0 ipv4 address 192.168.1.1/24
+set / interface ethernet-1/49 admin-state enable
+set / interface ethernet-1/49 description "to spine1"
+set / interface ethernet-1/49 subinterface 0 ipv4 admin-state enable
+set / interface ethernet-1/49 subinterface 0 ipv4 address 10.0.1.1/31
+set / interface system0 admin-state enable
+set / interface system0 subinterface 0 ipv4 admin-state enable
+set / interface system0 subinterface 0 ipv4 address 10.10.10.21/32
+
+set / network-instance default interface ethernet-1/1.0
+set / network-instance default interface ethernet-1/49.0
+set / network-instance default interface system0.0
+
+set / routing-policy policy all default-action policy-result accept
+
+set / network-instance default protocols bgp admin-state enable
+set / network-instance default protocols bgp autonomous-system 65001
+set / network-instance default protocols bgp router-id 10.10.10.21
+set / network-instance default protocols bgp afi-safi ipv4-unicast admin-state enable
+set / network-instance default protocols bgp group spine export-policy [ all ]
+set / network-instance default protocols bgp group spine import-policy [ all ]
+set / network-instance default protocols bgp neighbor 10.0.1.0 peer-group spine
+set / network-instance default protocols bgp neighbor 10.0.1.0 peer-as 65100

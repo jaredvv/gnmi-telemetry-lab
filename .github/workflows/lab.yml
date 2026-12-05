@@ -1,0 +1,52 @@
+name: lab
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Prometheus config and rules
+        run: |
+          docker run --rm -v "$PWD/telemetry/prometheus:/etc/prometheus" --entrypoint promtool \
+            prom/prometheus:v2.54.1 check config /etc/prometheus/prometheus.yml
+      - name: Validate Alertmanager config
+        run: |
+          docker run --rm -v "$PWD/telemetry/alertmanager:/cfg" --entrypoint amtool \
+            prom/alertmanager:v0.27.0 check-config /cfg/alertmanager.yml
+      - name: Validate dashboard JSON
+        run: python3 -m json.tool telemetry/grafana/dashboards/fabric.json > /dev/null
+
+  e2e:
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install containerlab
+        run: bash -c "$(curl -sL https://get.containerlab.dev)"
+      - name: Deploy lab
+        run: sudo containerlab deploy -t topology.clab.yml
+      - name: Smoke test
+        run: python3 scripts/smoke_test.py --timeout 420
+      - name: Failure scenario raises alerts
+        run: |
+          docker exec clab-telemetry-leaf2 sr_cli -ec "set / interface ethernet-1/49 admin-state disable"
+          for i in $(seq 1 18); do
+            firing=$(curl -s 'http://localhost:9090/api/v1/alerts' | python3 -c \
+              'import json,sys; print(" ".join(sorted({a["labels"]["alertname"] for a in json.load(sys.stdin)["data"]["alerts"] if a["state"]=="firing"})))')
+            echo "firing: ${firing:-none}"
+            if [[ "$firing" == *BgpSessionDown* && "$firing" == *InterfaceDown* ]]; then exit 0; fi
+            sleep 10
+          done
+          echo "expected alerts never fired"; exit 1
+      - name: Collector logs on failure
+        if: failure()
+        run: docker logs clab-telemetry-gnmic 2>&1 | tail -n 100
+      - name: Destroy lab
+        if: always()
+        run: sudo containerlab destroy -t topology.clab.yml --cleanup

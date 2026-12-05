@@ -1,0 +1,84 @@
+# gnmic: subscribes to every fabric node over gNMI and exposes the
+# results as Prometheus metrics on :9804/metrics.
+
+username: admin
+password: NokiaSrl1!          # public default for the SR Linux lab image
+skip-verify: true             # lab devices use self-signed certs
+encoding: json_ietf
+log: true
+
+targets:
+  clab-telemetry-spine1:57400: {}
+  clab-telemetry-leaf1:57400: {}
+  clab-telemetry-leaf2:57400: {}
+
+subscriptions:
+  if_stats:
+    paths:
+      - /interface[name=ethernet-1/*]/statistics
+    mode: stream
+    stream-mode: sample
+    sample-interval: 5s
+
+  if_oper:
+    paths:
+      - /interface[name=ethernet-1/*]/oper-state
+    mode: stream
+    stream-mode: sample
+    sample-interval: 10s
+
+  bgp:
+    paths:
+      - /network-instance[name=default]/protocols/bgp/neighbor[peer-address=*]/session-state
+    mode: stream
+    stream-mode: sample
+    sample-interval: 10s
+
+  platform:
+    paths:
+      - /platform/control[slot=*]/cpu[index=all]/total/instant
+      - /platform/control[slot=*]/memory/utilization
+    mode: stream
+    stream-mode: sample
+    sample-interval: 15s
+
+outputs:
+  prom:
+    type: prometheus
+    listen: :9804
+    path: /metrics
+    metric-prefix: gnmic
+    append-subscription-name: true
+    export-timestamps: true
+    expiration: 60s           # stale series disappear when a target stops reporting
+    event-processors:
+      - strip-module-prefix
+      - oper-state-to-int
+      - bgp-state-to-int
+
+processors:
+  # SR Linux paths carry YANG module prefixes ("srl_nokia-interfaces:interface").
+  # Strip them so metric names stay short and stable.
+  strip-module-prefix:
+    event-strings:
+      value-names: [".*"]
+      transforms:
+        - replace:
+            apply-on: name
+            old: "srl_nokia-[a-z-]+:"
+            new: ""
+
+  # Prometheus only stores numbers, so map state strings to 1/0.
+  oper-state-to-int:
+    event-strings:
+      value-names: [".*oper-state$"]
+      transforms:
+        - replace: {apply-on: value, old: "^up$", new: "1"}
+        - replace: {apply-on: value, old: "^down$", new: "0"}
+
+  bgp-state-to-int:
+    event-strings:
+      value-names: [".*session-state$"]
+      transforms:
+        - replace: {apply-on: value, old: "^established$", new: "1"}
+        - replace: {apply-on: value, old: "^(idle|connect|active|opensent|openconfirm)$", new: "0"}

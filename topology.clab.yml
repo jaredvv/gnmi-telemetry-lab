@@ -1,0 +1,95 @@
+# Spine-leaf lab with a full streaming-telemetry stack.
+#   containerlab deploy -t topology.clab.yml
+name: telemetry
+
+mgmt:
+  network: telemetry-mgmt
+  ipv4-subnet: 172.80.80.0/24
+
+topology:
+  defaults:
+    kind: nokia_srlinux
+
+  kinds:
+    nokia_srlinux:
+      image: ghcr.io/nokia/srlinux:24.10.1
+      type: ixrd2l
+
+  nodes:
+    # --- Network fabric -------------------------------------------------
+    spine1:
+      mgmt-ipv4: 172.80.80.11
+      startup-config: configs/spine1.cli
+    leaf1:
+      mgmt-ipv4: 172.80.80.21
+      startup-config: configs/leaf1.cli
+    leaf2:
+      mgmt-ipv4: 172.80.80.22
+      startup-config: configs/leaf2.cli
+
+    # --- Hosts that generate traffic across the fabric ------------------
+    client1:
+      kind: linux
+      image: ghcr.io/hellt/network-multitool:latest
+      mgmt-ipv4: 172.80.80.31
+      exec:
+        - ip addr add 192.168.1.10/24 dev eth1
+        - ip route add 192.168.2.0/24 via 192.168.1.1
+    client2:
+      kind: linux
+      image: ghcr.io/hellt/network-multitool:latest
+      mgmt-ipv4: 172.80.80.32
+      exec:
+        - ip addr add 192.168.2.10/24 dev eth1
+        - ip route add 192.168.1.0/24 via 192.168.2.1
+
+    # --- Telemetry stack ------------------------------------------------
+    gnmic:
+      kind: linux
+      image: ghcr.io/openconfig/gnmic:0.39.1
+      mgmt-ipv4: 172.80.80.41
+      binds:
+        - telemetry/gnmic.yml:/app/gnmic.yml:ro
+      cmd: --config /app/gnmic.yml subscribe
+      ports:
+        - 9804:9804
+
+    prometheus:
+      kind: linux
+      image: prom/prometheus:v2.54.1
+      mgmt-ipv4: 172.80.80.42
+      binds:
+        - telemetry/prometheus/:/etc/prometheus/:ro
+      cmd: --config.file=/etc/prometheus/prometheus.yml --web.enable-lifecycle
+      ports:
+        - 9090:9090
+
+    alertmanager:
+      kind: linux
+      image: prom/alertmanager:v0.27.0
+      mgmt-ipv4: 172.80.80.43
+      binds:
+        - telemetry/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      ports:
+        - 9093:9093
+
+    grafana:
+      kind: linux
+      image: grafana/grafana:11.2.2
+      mgmt-ipv4: 172.80.80.44
+      binds:
+        - telemetry/grafana/datasources:/etc/grafana/provisioning/datasources:ro
+        - telemetry/grafana/dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml:ro
+        - telemetry/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      env:
+        GF_AUTH_ANONYMOUS_ENABLED: "true"
+        GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+        GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      ports:
+        - 3000:3000
+
+  links:
+    - endpoints: ["spine1:e1-1", "leaf1:e1-49"]
+    - endpoints: ["spine1:e1-2", "leaf2:e1-49"]
+    - endpoints: ["client1:eth1", "leaf1:e1-1"]
+    - endpoints: ["client2:eth1", "leaf2:e1-1"]

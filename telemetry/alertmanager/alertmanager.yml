@@ -1,0 +1,23 @@
+route:
+  receiver: default
+  group_by: [alertname, source]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+  routes:
+    # The heartbeat must arrive often, or the receiver thinks monitoring died.
+    - matchers: ['alertname = "Watchdog"']
+      receiver: default
+      group_wait: 0s
+      group_interval: 1m
+      repeat_interval: 1m
+
+receivers:
+  - name: default
+    # Point this at the alarm-to-ticket pipeline's webhook URL to turn
+    # alerts into tracked tickets. See https://github.com/jaredvv/alarm-to-ticket
+    # webhook_configs:
+    #   - url: https://<api-id>.execute-api.<region>.amazonaws.com/alerts
+    #     http_config:
+    #       authorization:
+    #         credentials: <shared-secret>
