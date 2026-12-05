@@ -70,6 +70,9 @@ topology:
       mgmt-ipv4: 172.80.80.43
       binds:
         - telemetry/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      # Single instance: turn off HA gossip. With it on, Alertmanager exits at
+      # startup because 172.80.80.0/24 is not a private range it can advertise.
+      cmd: --config.file=/etc/alertmanager/alertmanager.yml --storage.path=/alertmanager --cluster.listen-address=
       ports:
         - 9093:9093
 

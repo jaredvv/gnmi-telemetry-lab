@@ -2,7 +2,8 @@
 """End-to-end check of a deployed lab.
 
 Waits until Prometheus has telemetry from every fabric node, BGP is
-established everywhere, the alert rules are loaded, and client1 can reach
+established everywhere, the alert rules are loaded, the always-on Watchdog
+alert has reached Alertmanager, and client1 can reach
 client2 across the fabric. Exits non-zero, listing what is missing, if that
 doesn't happen before the timeout.
 
@@ -21,6 +22,7 @@ from typing import Callable
 
 DEVICES = {"spine1", "leaf1", "leaf2"}  # gnmic target names (the `source` label)
 EXPECTED_BGP_SESSIONS = 4  # spine sees 2 leaves, each leaf sees the spine
+ALERTMANAGER = "http://localhost:9093"
 
 
 def get(prom: str, path: str, **params: str) -> dict:
@@ -57,6 +59,14 @@ def build_checks(prom: str, ping: bool) -> dict[str, Callable[[], bool]]:
         groups = get(prom, "/api/v1/rules")["groups"]
         return {g["name"] for g in groups} >= {"fabric", "collection"}
 
+    def watchdog_in_alertmanager() -> bool:
+        # Watchdog always fires, so if it is missing the alert path is broken.
+        try:
+            with urllib.request.urlopen(ALERTMANAGER + "/api/v2/alerts?active=true", timeout=5) as resp:
+                return any(a["labels"].get("alertname") == "Watchdog" for a in json.load(resp))
+        except OSError:
+            return False
+
     def ping_across_fabric() -> bool:
         cmd = ["docker", "exec", "clab-telemetry-client1", "ping", "-c", "3", "-W", "1", "192.168.2.10"]
         return subprocess.run(cmd, capture_output=True).returncode == 0
@@ -67,6 +77,7 @@ def build_checks(prom: str, ping: bool) -> dict[str, Callable[[], bool]]:
         "interface admin-state mapped to 1/0": admin_state_numeric,
         f"{EXPECTED_BGP_SESSIONS} BGP sessions established": bgp_established,
         "alert rules loaded": rules_loaded,
+        "Watchdog alert reaches Alertmanager": watchdog_in_alertmanager,
     }
     if ping:
         checks["client1 -> client2 ping across the fabric"] = ping_across_fabric

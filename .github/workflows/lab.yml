@@ -42,6 +42,8 @@ jobs:
         if: failure()
         run: |
           docker logs clab-telemetry-gnmic 2>&1 | tail -n 40
+          echo "--- alertmanager ---"
+          docker logs clab-telemetry-alertmanager 2>&1 | tail -n 40
           echo "--- metric names exported by gnmic ---"
           curl -s http://localhost:9804/metrics | grep -v '^#' | cut -d'{' -f1 | sort -u | head -n 60
           echo "--- firing in Prometheus ---"
