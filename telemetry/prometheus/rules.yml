@@ -1,8 +1,11 @@
 groups:
   - name: fabric
     rules:
+      # Oper-down while admin-up: a failure, not a planned shutdown.
       - alert: InterfaceDown
-        expr: gnmic_if_oper_interface_oper_state == 0
+        expr: >-
+          gnmic_if_oper_interface_oper_state == 0
+          and on (source, interface_name) gnmic_if_oper_interface_admin_state == 1
         for: 30s
         labels:
           severity: major

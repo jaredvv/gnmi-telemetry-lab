@@ -25,6 +25,7 @@ subscriptions:
   if_oper:
     paths:
       - /interface[name=ethernet-1/*]/oper-state
+      - /interface[name=ethernet-1/*]/admin-state
     mode: stream
     stream-mode: sample
     sample-interval: 10s
@@ -56,6 +57,7 @@ outputs:
     event-processors:
       - strip-module-prefix
       - oper-state-to-int
+      - admin-state-to-int
       - bgp-state-to-int
 
 processors:
@@ -77,6 +79,15 @@ processors:
       transforms:
         - replace: {apply-on: value, old: "^up$", new: "1"}
         - replace: {apply-on: value, old: "^down$", new: "0"}
+
+  # An interface someone shut on purpose is down but not broken: the
+  # InterfaceDown rule only fires when admin-state is enable.
+  admin-state-to-int:
+    event-strings:
+      value-names: [".*admin-state$"]
+      transforms:
+        - replace: {apply-on: value, old: "^enable$", new: "1"}
+        - replace: {apply-on: value, old: "^disable$", new: "0"}
 
   bgp-state-to-int:
     event-strings:

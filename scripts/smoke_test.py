@@ -45,6 +45,10 @@ def build_checks(prom: str, ping: bool) -> dict[str, Callable[[], bool]]:
         r = query(prom, "gnmic_if_oper_interface_oper_state")
         return bool(r) and all(s["value"][1] in ("0", "1") for s in r)
 
+    def admin_state_numeric() -> bool:
+        r = query(prom, "gnmic_if_oper_interface_admin_state")
+        return bool(r) and all(s["value"][1] in ("0", "1") for s in r)
+
     def bgp_established() -> bool:
         r = query(prom, "sum(gnmic_bgp_network_instance_protocols_bgp_neighbor_session_state)")
         return bool(r) and float(r[0]["value"][1]) == EXPECTED_BGP_SESSIONS
@@ -60,6 +64,7 @@ def build_checks(prom: str, ping: bool) -> dict[str, Callable[[], bool]]:
     checks = {
         "interface counters from every device": every_device_streaming,
         "interface oper-state mapped to 1/0": oper_state_numeric,
+        "interface admin-state mapped to 1/0": admin_state_numeric,
         f"{EXPECTED_BGP_SESSIONS} BGP sessions established": bgp_established,
         "alert rules loaded": rules_loaded,
     }

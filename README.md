@@ -1,6 +1,6 @@
 # gnmi-telemetry-lab
 
-A spine-leaf network lab with a complete **model-driven streaming telemetry** pipeline: gNMI from the routers, through a collector, into Prometheus, Grafana and Alertmanager. One command brings up everything, and CI deploys it, checks it end to end, and breaks a link to prove the alerts fire.
+A spine-leaf network lab with a complete **model-driven streaming telemetry** pipeline: gNMI from the routers, through a collector, into Prometheus, Grafana and Alertmanager. One command brings up everything, and CI deploys it, checks it end to end, and breaks a link to prove the alerts reach Alertmanager.
 
 ![lab](https://github.com/jaredvv/gnmi-telemetry-lab/actions/workflows/lab.yml/badge.svg)
 
@@ -28,10 +28,10 @@ flowchart LR
 | Area | Details |
 |---|---|
 | **Streaming telemetry** | gNMI `stream`/`sample` subscriptions to interface counters, oper-state, BGP neighbor state and control-plane CPU/memory on Nokia SR Linux |
-| **Collector pipeline** | [gnmic](https://gnmic.openconfig.net) event processors that strip YANG module prefixes and turn state strings (`up`, `established`) into numbers Prometheus can store and alert on |
-| **Alerting** | Rules for interface down, BGP session down, input errors, **collector down** and **per-device collection gaps** (a device that silently stops streaming) |
+| **Collector pipeline** | [gnmic](https://gnmic.openconfig.net) event processors that strip YANG module prefixes and turn state strings (`up`, `enable`, `established`) into numbers Prometheus can store and alert on |
+| **Alerting** | Rules for interface down (oper-down while admin-up, so a planned shutdown doesn't page), BGP session down, input errors, **collector down** and **per-device collection gaps** (a device that silently stops streaming) |
 | **Dashboards** | Provisioned Grafana dashboard: BGP and interface health, throughput, oper-state timeline, CPU |
-| **Testing** | CI validates configs with `promtool`/`amtool`, deploys the whole lab on a GitHub runner, runs an end-to-end smoke test, then shuts a link and checks that `InterfaceDown` and `BgpSessionDown` fire |
+| **Testing** | CI validates configs with `promtool`/`amtool`, deploys the whole lab on a GitHub runner, runs an end-to-end smoke test, then shuts spine1's end of a link and checks in Alertmanager's API that `InterfaceDown` (for leaf2's port, which is oper-down but admin-up) and `BgpSessionDown` arrive, and that spine1's deliberately shut port raises no `InterfaceDown` |
 
 ## Run it
 
@@ -41,7 +41,7 @@ Needs Linux (or WSL2) with Docker and [containerlab](https://containerlab.dev/in
 sudo containerlab deploy -t topology.clab.yml
 python3 scripts/smoke_test.py          # waits until telemetry, BGP and ping all check out
 ./scripts/traffic.sh 120 50M           # iperf3 across the fabric
-./scripts/break_link.sh 90             # shut leaf2's uplink and watch the alerts
+./scripts/break_link.sh 90             # fail leaf2's uplink from the far end and watch the alerts
 sudo containerlab destroy -t topology.clab.yml --cleanup
 ```
 

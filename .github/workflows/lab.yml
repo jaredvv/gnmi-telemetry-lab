@@ -33,23 +33,19 @@ jobs:
         run: sudo containerlab deploy -t topology.clab.yml
       - name: Smoke test
         run: python3 scripts/smoke_test.py --timeout 420
-      - name: Failure scenario raises alerts
+      - name: Link failure reaches Alertmanager
         run: |
-          docker exec clab-telemetry-leaf2 sr_cli -ec "set / interface ethernet-1/49 admin-state disable"
-          for i in $(seq 1 18); do
-            firing=$(curl -s 'http://localhost:9090/api/v1/alerts' | python3 -c \
-              'import json,sys; print(" ".join(sorted({a["labels"]["alertname"] for a in json.load(sys.stdin)["data"]["alerts"] if a["state"]=="firing"})))')
-            echo "firing: ${firing:-none}"
-            if [[ "$firing" == *BgpSessionDown* && "$firing" == *InterfaceDown* ]]; then exit 0; fi
-            sleep 10
-          done
-          echo "expected alerts never fired"; exit 1
+          # Shut spine1's end so leaf2 ethernet-1/49 is oper-down but admin-up.
+          docker exec clab-telemetry-spine1 sr_cli -ec "set / interface ethernet-1/2 admin-state disable"
+          python3 scripts/wait_for_alerts.py --timeout 240
       - name: Collector logs and raw metrics on failure
         if: failure()
         run: |
           docker logs clab-telemetry-gnmic 2>&1 | tail -n 40
           echo "--- metric names exported by gnmic ---"
           curl -s http://localhost:9804/metrics | grep -v '^#' | cut -d'{' -f1 | sort -u | head -n 60
+          echo "--- firing in Prometheus ---"
+          curl -s http://localhost:9090/api/v1/alerts || true
       - name: Destroy lab
         if: always()
         run: sudo containerlab destroy -t topology.clab.yml --cleanup
