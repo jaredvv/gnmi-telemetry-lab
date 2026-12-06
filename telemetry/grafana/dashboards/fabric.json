@@ -125,6 +125,63 @@
         { "refId": "A", "expr": "gnmic_platform_platform_control_cpu_total_instant{source=~\"$device\"}", "legendFormat": "{{source}}" }
       ],
       "fieldConfig": { "defaults": { "unit": "percent", "max": 100, "min": 0 } }
+    },
+    {
+      "id": 9,
+      "type": "row",
+      "title": "EVPN-VXLAN overlay",
+      "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 22},
+      "panels": []
+    },
+    {
+      "id": 10,
+      "type": "stat",
+      "title": "Overlay (iBGP EVPN) sessions established",
+      "gridPos": {"h": 6, "w": 6, "x": 0, "y": 23},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "description": "Overlay peers are system0 loopbacks (10.10.10.0/24); underlay peers are the /31 link addresses.",
+      "targets": [
+        {"refId": "A", "expr": "sum(gnmic_bgp_network_instance_protocols_bgp_neighbor_session_state{source=~\"$device\",neighbor_peer_address=~\"10[.]10[.]10[.].+\"})", "legendFormat": "up"},
+        {"refId": "B", "expr": "count(gnmic_bgp_network_instance_protocols_bgp_neighbor_session_state{source=~\"$device\",neighbor_peer_address=~\"10[.]10[.]10[.].+\"})", "legendFormat": "total"}
+      ],
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "value_and_name", "colorMode": "background"},
+      "fieldConfig": {"defaults": {"color": {"mode": "fixed", "fixedColor": "green"}}}
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "Remote VTEPs per leaf",
+      "gridPos": {"h": 6, "w": 6, "x": 6, "y": 23},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "description": "VXLAN tunnel endpoints each leaf has a tunnel to, from /tunnel/vxlan-tunnel/vtep.",
+      "targets": [
+        {"refId": "A", "expr": "count by (source) (count by (source, vtep_address) ({__name__=~\"gnmic_vxlan_tunnel_vxlan_tunnel_vtep_.+\",source=~\"$device\"}))", "legendFormat": "{{source}}"}
+      ],
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "value_and_name", "colorMode": "background"},
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}}}
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "EVPN routes received per overlay peer",
+      "gridPos": {"h": 6, "w": 12, "x": 12, "y": 23},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [
+        {"refId": "A", "expr": "gnmic_evpn_network_instance_protocols_bgp_neighbor_afi_safi_received_routes{source=~\"$device\",afi_safi_afi_safi_name=~\"(.+:)?evpn\"}", "legendFormat": "{{source}} <- {{neighbor_peer_address}}"}
+      ],
+      "fieldConfig": {"defaults": {"decimals": 0, "min": 0}}
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "MACs in mac-vrf-10 by source (local / evpn)",
+      "gridPos": {"h": 7, "w": 12, "x": 0, "y": 29},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [
+        {"refId": "A", "expr": "gnmic_macvrf_network_instance_bridge_table_statistics_mac_type_active_entries{source=~\"$device\"}", "legendFormat": "{{source}} {{mac_type_type}}"}
+      ],
+      "fieldConfig": {"defaults": {"decimals": 0, "min": 0}}
     }
   ]
 }

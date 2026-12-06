@@ -1,4 +1,4 @@
-# Spine-leaf lab with a full streaming-telemetry stack.
+# Spine-leaf EVPN-VXLAN lab with a full streaming-telemetry stack.
 #   containerlab deploy -t topology.clab.yml
 name: telemetry
 
@@ -20,6 +20,9 @@ topology:
     spine1:
       mgmt-ipv4: 172.80.80.11
       startup-config: configs/spine1.cli
+    spine2:
+      mgmt-ipv4: 172.80.80.12
+      startup-config: configs/spine2.cli
     leaf1:
       mgmt-ipv4: 172.80.80.21
       startup-config: configs/leaf1.cli
@@ -42,6 +45,20 @@ topology:
       exec:
         - ip addr add 192.168.2.10/24 dev eth1
         - ip route add 192.168.1.0/24 via 192.168.2.1
+
+    # --- Hosts in one layer-2 segment, stretched between leaves by EVPN-VXLAN
+    host1:
+      kind: linux
+      image: ghcr.io/hellt/network-multitool:latest
+      mgmt-ipv4: 172.80.80.33
+      exec:
+        - ip addr add 172.16.10.11/24 dev eth1
+    host2:
+      kind: linux
+      image: ghcr.io/hellt/network-multitool:latest
+      mgmt-ipv4: 172.80.80.34
+      exec:
+        - ip addr add 172.16.10.12/24 dev eth1
 
     # --- Telemetry stack ------------------------------------------------
     gnmic:
@@ -93,5 +110,9 @@ topology:
   links:
     - endpoints: ["spine1:e1-1", "leaf1:e1-49"]
     - endpoints: ["spine1:e1-2", "leaf2:e1-49"]
+    - endpoints: ["spine2:e1-1", "leaf1:e1-50"]
+    - endpoints: ["spine2:e1-2", "leaf2:e1-50"]
     - endpoints: ["client1:eth1", "leaf1:e1-1"]
     - endpoints: ["client2:eth1", "leaf2:e1-1"]
+    - endpoints: ["host1:eth1", "leaf1:e1-2"]
+    - endpoints: ["host2:eth1", "leaf2:e1-2"]

@@ -1,0 +1,46 @@
+# Unit tests for alert rules:  promtool test rules rules_test.yml
+# Run in CI (lint job) with synthetic series, so the rule logic is checked
+# without deploying the lab.
+rule_files:
+  - rules.yml
+
+evaluation_interval: 30s
+
+tests:
+  # leaf1's overlay session to spine1 is up but carries no EVPN routes -> alert.
+  # Its session to spine2 is up with routes -> no alert. leaf2's session to
+  # spine1 is down with no routes -> BgpSessionDown, not EvpnPeerNoRoutes.
+  # The ipv4-unicast counter at 0 on an overlay session is ignored.
+  - interval: 30s
+    input_series:
+      - series: 'gnmic_bgp_network_instance_protocols_bgp_neighbor_session_state{source="leaf1",neighbor_peer_address="10.10.10.11",network_instance_name="default"}'
+        values: '1x10'
+      - series: 'gnmic_bgp_network_instance_protocols_bgp_neighbor_session_state{source="leaf1",neighbor_peer_address="10.10.10.12",network_instance_name="default"}'
+        values: '1x10'
+      - series: 'gnmic_bgp_network_instance_protocols_bgp_neighbor_session_state{source="leaf2",neighbor_peer_address="10.10.10.11",network_instance_name="default"}'
+        values: '0x10'
+      - series: 'gnmic_evpn_network_instance_protocols_bgp_neighbor_afi_safi_received_routes{source="leaf1",neighbor_peer_address="10.10.10.11",network_instance_name="default",afi_safi_afi_safi_name="evpn"}'
+        values: '0x10'
+      - series: 'gnmic_evpn_network_instance_protocols_bgp_neighbor_afi_safi_received_routes{source="leaf1",neighbor_peer_address="10.10.10.11",network_instance_name="default",afi_safi_afi_safi_name="ipv4-unicast"}'
+        values: '0x10'
+      - series: 'gnmic_evpn_network_instance_protocols_bgp_neighbor_afi_safi_received_routes{source="leaf1",neighbor_peer_address="10.10.10.12",network_instance_name="default",afi_safi_afi_safi_name="srl_nokia-common:evpn"}'
+        values: '2x10'
+      - series: 'gnmic_evpn_network_instance_protocols_bgp_neighbor_afi_safi_received_routes{source="leaf2",neighbor_peer_address="10.10.10.11",network_instance_name="default",afi_safi_afi_safi_name="evpn"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: EvpnPeerNoRoutes
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: EvpnPeerNoRoutes
+        exp_alerts:
+          - exp_labels:
+              alertname: EvpnPeerNoRoutes
+              severity: major
+              team: network
+              source: leaf1
+              neighbor_peer_address: 10.10.10.11
+              network_instance_name: default
+              afi_safi_afi_safi_name: evpn
+            exp_annotations:
+              summary: "leaf1 EVPN peer 10.10.10.11 is established but sends no EVPN routes"

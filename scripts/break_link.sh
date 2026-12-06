@@ -6,6 +6,7 @@
 #
 # Expect InterfaceDown for leaf2 ethernet-1/49 and BgpSessionDown on both ends.
 # spine1 ethernet-1/2 is shut on purpose, so it should NOT raise InterfaceDown.
+# host1 <-> host2 over VXLAN keeps working: leaf2 still reaches leaf1 via spine2.
 set -euo pipefail
 DOWN_FOR="${1:-90}"
 

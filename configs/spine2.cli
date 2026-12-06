@@ -1,0 +1,42 @@
+set / interface ethernet-1/1 admin-state enable
+set / interface ethernet-1/1 description "to leaf1"
+set / interface ethernet-1/1 subinterface 0 ipv4 admin-state enable
+set / interface ethernet-1/1 subinterface 0 ipv4 address 10.0.3.0/31
+set / interface ethernet-1/2 admin-state enable
+set / interface ethernet-1/2 description "to leaf2"
+set / interface ethernet-1/2 subinterface 0 ipv4 admin-state enable
+set / interface ethernet-1/2 subinterface 0 ipv4 address 10.0.4.0/31
+set / interface system0 admin-state enable
+set / interface system0 subinterface 0 ipv4 admin-state enable
+set / interface system0 subinterface 0 ipv4 address 10.10.10.12/32
+
+set / network-instance default interface ethernet-1/1.0
+set / network-instance default interface ethernet-1/2.0
+set / network-instance default interface system0.0
+
+set / routing-policy policy all default-action policy-result accept
+
+set / network-instance default protocols bgp admin-state enable
+set / network-instance default protocols bgp autonomous-system 65100
+set / network-instance default protocols bgp router-id 10.10.10.12
+set / network-instance default protocols bgp afi-safi ipv4-unicast admin-state enable
+set / network-instance default protocols bgp group leaves export-policy [ all ]
+set / network-instance default protocols bgp group leaves import-policy [ all ]
+set / network-instance default protocols bgp neighbor 10.0.3.1 peer-group leaves
+set / network-instance default protocols bgp neighbor 10.0.3.1 peer-as 65001
+set / network-instance default protocols bgp neighbor 10.0.4.1 peer-group leaves
+set / network-instance default protocols bgp neighbor 10.0.4.1 peer-as 65002
+
+set / network-instance default protocols bgp group overlay export-policy [ all ]
+set / network-instance default protocols bgp group overlay import-policy [ all ]
+set / network-instance default protocols bgp group overlay peer-as 65500
+set / network-instance default protocols bgp group overlay local-as as-number 65500
+set / network-instance default protocols bgp group overlay afi-safi evpn admin-state enable
+set / network-instance default protocols bgp group overlay afi-safi ipv4-unicast admin-state disable
+set / network-instance default protocols bgp group overlay route-reflector client true
+set / network-instance default protocols bgp group overlay route-reflector cluster-id 10.10.10.12
+set / network-instance default protocols bgp group overlay timers minimum-advertisement-interval 1
+set / network-instance default protocols bgp neighbor 10.10.10.21 peer-group overlay
+set / network-instance default protocols bgp neighbor 10.10.10.21 transport local-address 10.10.10.12
+set / network-instance default protocols bgp neighbor 10.10.10.22 peer-group overlay
+set / network-instance default protocols bgp neighbor 10.10.10.22 transport local-address 10.10.10.12

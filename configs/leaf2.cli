@@ -1,17 +1,28 @@
 set / interface ethernet-1/1 admin-state enable
-set / interface ethernet-1/1 description "to client2"
+set / interface ethernet-1/1 description "to client2 (routed)"
 set / interface ethernet-1/1 subinterface 0 ipv4 admin-state enable
 set / interface ethernet-1/1 subinterface 0 ipv4 address 192.168.2.1/24
+set / interface ethernet-1/2 admin-state enable
+set / interface ethernet-1/2 description "to host2 (bridged, mac-vrf-10)"
+set / interface ethernet-1/2 vlan-tagging true
+set / interface ethernet-1/2 subinterface 0 type bridged
+set / interface ethernet-1/2 subinterface 0 admin-state enable
+set / interface ethernet-1/2 subinterface 0 vlan encap untagged
 set / interface ethernet-1/49 admin-state enable
 set / interface ethernet-1/49 description "to spine1"
 set / interface ethernet-1/49 subinterface 0 ipv4 admin-state enable
 set / interface ethernet-1/49 subinterface 0 ipv4 address 10.0.2.1/31
+set / interface ethernet-1/50 admin-state enable
+set / interface ethernet-1/50 description "to spine2"
+set / interface ethernet-1/50 subinterface 0 ipv4 admin-state enable
+set / interface ethernet-1/50 subinterface 0 ipv4 address 10.0.4.1/31
 set / interface system0 admin-state enable
 set / interface system0 subinterface 0 ipv4 admin-state enable
 set / interface system0 subinterface 0 ipv4 address 10.10.10.22/32
 
 set / network-instance default interface ethernet-1/1.0
 set / network-instance default interface ethernet-1/49.0
+set / network-instance default interface ethernet-1/50.0
 set / network-instance default interface system0.0
 
 set / routing-policy policy all default-action policy-result accept
@@ -24,3 +35,32 @@ set / network-instance default protocols bgp group spine export-policy [ all ]
 set / network-instance default protocols bgp group spine import-policy [ all ]
 set / network-instance default protocols bgp neighbor 10.0.2.0 peer-group spine
 set / network-instance default protocols bgp neighbor 10.0.2.0 peer-as 65100
+set / network-instance default protocols bgp neighbor 10.0.4.0 peer-group spine
+set / network-instance default protocols bgp neighbor 10.0.4.0 peer-as 65100
+
+set / network-instance default protocols bgp group overlay export-policy [ all ]
+set / network-instance default protocols bgp group overlay import-policy [ all ]
+set / network-instance default protocols bgp group overlay peer-as 65500
+set / network-instance default protocols bgp group overlay local-as as-number 65500
+set / network-instance default protocols bgp group overlay afi-safi evpn admin-state enable
+set / network-instance default protocols bgp group overlay afi-safi ipv4-unicast admin-state disable
+set / network-instance default protocols bgp group overlay timers minimum-advertisement-interval 1
+set / network-instance default protocols bgp neighbor 10.10.10.11 peer-group overlay
+set / network-instance default protocols bgp neighbor 10.10.10.11 transport local-address 10.10.10.22
+set / network-instance default protocols bgp neighbor 10.10.10.12 peer-group overlay
+set / network-instance default protocols bgp neighbor 10.10.10.12 transport local-address 10.10.10.22
+
+set / tunnel-interface vxlan1 vxlan-interface 10 type bridged
+set / tunnel-interface vxlan1 vxlan-interface 10 ingress vni 10010
+set / tunnel-interface vxlan1 vxlan-interface 10 egress source-ip use-system-ipv4-address
+
+set / network-instance mac-vrf-10 type mac-vrf
+set / network-instance mac-vrf-10 admin-state enable
+set / network-instance mac-vrf-10 interface ethernet-1/2.0
+set / network-instance mac-vrf-10 vxlan-interface vxlan1.10
+set / network-instance mac-vrf-10 protocols bgp-evpn bgp-instance 1 admin-state enable
+set / network-instance mac-vrf-10 protocols bgp-evpn bgp-instance 1 vxlan-interface vxlan1.10
+set / network-instance mac-vrf-10 protocols bgp-evpn bgp-instance 1 evi 10
+set / network-instance mac-vrf-10 protocols bgp-vpn bgp-instance 1 route-distinguisher rd 10.10.10.22:10
+set / network-instance mac-vrf-10 protocols bgp-vpn bgp-instance 1 route-target export-rt target:65500:10
+set / network-instance mac-vrf-10 protocols bgp-vpn bgp-instance 1 route-target import-rt target:65500:10

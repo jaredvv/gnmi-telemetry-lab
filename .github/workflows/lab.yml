@@ -17,6 +17,9 @@ jobs:
         run: |
           docker run --rm -v "$PWD/telemetry/prometheus:/etc/prometheus" --entrypoint promtool \
             prom/prometheus:v2.54.1 check config /etc/prometheus/prometheus.yml
+      - name: Unit-test alert rules
+        run: |
+          docker run --rm -v "$PWD/telemetry/prometheus:/etc/prometheus" --entrypoint promtool             prom/prometheus:v2.54.1 test rules /etc/prometheus/rules_test.yml
       - name: Validate Alertmanager config
         run: |
           docker run --rm -v "$PWD/telemetry/alertmanager:/cfg" --entrypoint amtool \
@@ -44,12 +47,20 @@ jobs:
       - name: Deploy lab
         run: sudo containerlab deploy -t topology.clab.yml
       - name: Smoke test
-        run: python3 scripts/smoke_test.py --timeout 420
+        run: python3 scripts/smoke_test.py --timeout 480
       - name: Link failure reaches Alertmanager
         run: |
           # Shut spine1's end so leaf2 ethernet-1/49 is oper-down but admin-up.
           docker exec clab-telemetry-spine1 sr_cli -ec "set / interface ethernet-1/2 admin-state disable"
           python3 scripts/wait_for_alerts.py --timeout 240
+      - name: VXLAN overlay survives the spine1 link failure
+        run: |
+          # leaf2 still reaches leaf1's VTEP and gets EVPN routes through spine2.
+          for i in $(seq 1 12); do
+            if docker exec clab-telemetry-host1 ping -c 3 -W 1 172.16.10.12; then exit 0; fi
+            sleep 5
+          done
+          echo "host1 -> host2 over VXLAN failed with spine1-leaf2 down"; exit 1
       - name: Collector logs and raw metrics on failure
         if: failure()
         run: |
@@ -60,6 +71,14 @@ jobs:
           curl -s http://localhost:9804/metrics | grep -v '^#' | cut -d'{' -f1 | sort -u | head -n 60
           echo "--- firing in Prometheus ---"
           curl -s http://localhost:9090/api/v1/alerts || true
+          echo "--- EVPN/VXLAN series exported by gnmic ---"
+          curl -s http://localhost:9804/metrics | grep -E '^gnmic_(evpn|vxlan|macvrf)_' | head -n 40 || true
+          for n in leaf1 spine1; do
+            echo "--- $n BGP, MAC table, VTEPs ---"
+            docker exec clab-telemetry-$n sr_cli "show network-instance default protocols bgp neighbor" || true
+            docker exec clab-telemetry-$n sr_cli "show network-instance mac-vrf-10 bridge-table mac-table all" || true
+            docker exec clab-telemetry-$n sr_cli "info from state tunnel vxlan-tunnel" || true
+          done
       - name: Destroy lab
         if: always()
         run: sudo containerlab destroy -t topology.clab.yml --cleanup

@@ -26,3 +26,17 @@ set / network-instance default protocols bgp neighbor 10.0.1.1 peer-group leaves
 set / network-instance default protocols bgp neighbor 10.0.1.1 peer-as 65001
 set / network-instance default protocols bgp neighbor 10.0.2.1 peer-group leaves
 set / network-instance default protocols bgp neighbor 10.0.2.1 peer-as 65002
+
+set / network-instance default protocols bgp group overlay export-policy [ all ]
+set / network-instance default protocols bgp group overlay import-policy [ all ]
+set / network-instance default protocols bgp group overlay peer-as 65500
+set / network-instance default protocols bgp group overlay local-as as-number 65500
+set / network-instance default protocols bgp group overlay afi-safi evpn admin-state enable
+set / network-instance default protocols bgp group overlay afi-safi ipv4-unicast admin-state disable
+set / network-instance default protocols bgp group overlay route-reflector client true
+set / network-instance default protocols bgp group overlay route-reflector cluster-id 10.10.10.11
+set / network-instance default protocols bgp group overlay timers minimum-advertisement-interval 1
+set / network-instance default protocols bgp neighbor 10.10.10.21 peer-group overlay
+set / network-instance default protocols bgp neighbor 10.10.10.21 transport local-address 10.10.10.11
+set / network-instance default protocols bgp neighbor 10.10.10.22 peer-group overlay
+set / network-instance default protocols bgp neighbor 10.10.10.22 transport local-address 10.10.10.11

@@ -22,6 +22,20 @@ groups:
         annotations:
           summary: "{{ $labels.source }} BGP neighbor {{ $labels.neighbor_peer_address }} is not established"
 
+      # Overlay session is up but the peer sends no EVPN routes: the control
+      # plane looks healthy while the fabric carries no tenant reachability
+      # (route-target mismatch, policy, EVI/VNI misconfiguration...).
+      - alert: EvpnPeerNoRoutes
+        expr: >-
+          gnmic_evpn_network_instance_protocols_bgp_neighbor_afi_safi_received_routes{afi_safi_afi_safi_name=~"(.+:)?evpn"} == 0
+          and on (source, neighbor_peer_address) gnmic_bgp_network_instance_protocols_bgp_neighbor_session_state == 1
+        for: 2m
+        labels:
+          severity: major
+          team: network
+        annotations:
+          summary: "{{ $labels.source }} EVPN peer {{ $labels.neighbor_peer_address }} is established but sends no EVPN routes"
+
       - alert: InterfaceErrors
         expr: rate(gnmic_if_stats_interface_statistics_in_error_packets[2m]) > 0
         for: 2m

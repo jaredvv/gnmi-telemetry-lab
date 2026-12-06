@@ -9,8 +9,10 @@ log: true
 
 # Static mgmt IPs from topology.clab.yml. Container names don't resolve
 # reliably on the lab's management network. `name` becomes the `source` label.
+# Spines carry no VXLAN or MAC-VRF, so they skip those subscriptions.
 targets:
-  172.80.80.11:57400: {name: spine1}
+  172.80.80.11:57400: {name: spine1, subscriptions: [if_stats, if_oper, bgp, evpn, platform]}
+  172.80.80.12:57400: {name: spine2, subscriptions: [if_stats, if_oper, bgp, evpn, platform]}
   172.80.80.21:57400: {name: leaf1}
   172.80.80.22:57400: {name: leaf2}
 
@@ -33,6 +35,32 @@ subscriptions:
   bgp:
     paths:
       - /network-instance[name=default]/protocols/bgp/neighbor[peer-address=*]/session-state
+    mode: stream
+    stream-mode: sample
+    sample-interval: 10s
+
+  # EVPN control plane: routes each overlay (iBGP EVPN) peer sends us.
+  # Only overlay sessions run the EVPN family; the filter is in PromQL.
+  evpn:
+    paths:
+      - /network-instance[name=default]/protocols/bgp/neighbor[peer-address=*]/afi-safi[afi-safi-name=*]/received-routes
+      - /network-instance[name=default]/protocols/bgp/neighbor[peer-address=*]/afi-safi[afi-safi-name=*]/active-routes
+    mode: stream
+    stream-mode: sample
+    sample-interval: 10s
+
+  # VXLAN data plane: remote VTEPs this leaf has a tunnel to (one series per VTEP).
+  vxlan:
+    paths:
+      - /tunnel/vxlan-tunnel/vtep[address=*]
+    mode: stream
+    stream-mode: sample
+    sample-interval: 10s
+
+  # MAC table of the EVPN service, split by how each MAC was learned (local vs evpn).
+  macvrf:
+    paths:
+      - /network-instance[name=mac-vrf-10]/bridge-table/statistics
     mode: stream
     stream-mode: sample
     sample-interval: 10s
