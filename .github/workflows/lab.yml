@@ -12,14 +12,14 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Validate Prometheus config and rules
         run: |
           docker run --rm -v "$PWD/telemetry/prometheus:/etc/prometheus" --entrypoint promtool \
             prom/prometheus:v2.54.1 check config /etc/prometheus/prometheus.yml
       - name: Unit-test alert rules
         run: |
-          docker run --rm -v "$PWD/telemetry/prometheus:/etc/prometheus" --entrypoint promtool             prom/prometheus:v2.54.1 test rules /etc/prometheus/rules_test.yml
+          docker run --rm -v "$PWD/telemetry/prometheus:/etc/prometheus" --entrypoint promtool \n            prom/prometheus:v2.54.1 test rules /etc/prometheus/rules_test.yml
       - name: Validate Alertmanager config
         run: |
           docker run --rm -v "$PWD/telemetry/alertmanager:/cfg" --entrypoint amtool \
@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install containerlab
         # Pinned release, checked against its published SHA-256, instead of piping an install script into bash.
         env:

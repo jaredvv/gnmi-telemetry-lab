@@ -31,6 +31,18 @@ tests:
       - eval_time: 1m
         alertname: EvpnPeerNoRoutes
         exp_alerts: []
+      - eval_time: 1m
+        alertname: BgpSessionDown
+        exp_alerts:
+          - exp_labels:
+              alertname: BgpSessionDown
+              severity: critical
+              team: network
+              source: leaf2
+              neighbor_peer_address: 10.10.10.11
+              network_instance_name: default
+            exp_annotations:
+              summary: "leaf2 BGP neighbor 10.10.10.11 is not established"
       - eval_time: 3m
         alertname: EvpnPeerNoRoutes
         exp_alerts:

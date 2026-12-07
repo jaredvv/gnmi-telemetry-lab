@@ -42,7 +42,7 @@
       "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
-        { "refId": "A", "expr": "count(gnmic_if_oper_interface_oper_state{source=~\"$device\"} == 0) or vector(0)" }
+        { "refId": "A", "expr": "count(gnmic_if_oper_interface_oper_state{source=~\"$device\"} == 0 and on (source, interface_name) gnmic_if_oper_interface_admin_state == 1) or vector(0)" }
       ],
       "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background" },
       "fieldConfig": {
@@ -69,7 +69,7 @@
       "gridPos": { "h": 5, "w": 6, "x": 18, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
-        { "refId": "A", "expr": "count(ALERTS{alertstate=\"firing\"}) or vector(0)" }
+        { "refId": "A", "expr": "count(ALERTS{alertstate=\"firing\",alertname!=\"Watchdog\"}) or vector(0)" }
       ],
       "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background" },
       "fieldConfig": {

@@ -33,12 +33,12 @@ flowchart LR
 
 | Area | Details |
 |---|---|
-| **EVPN-VXLAN fabric** | eBGP underlay (one AS per leaf) carrying the loopbacks; iBGP EVPN overlay in AS 65500 between loopbacks, with **both spines as route reflectors**; on each leaf a MAC-VRF (`mac-vrf-10`, EVI 10) bound to VXLAN VNI 10010 with the system loopback as VTEP. host1 and host2 sit in the same /24 on different leaves and reach each other only through the overlay |
+| **EVPN-VXLAN fabric** | eBGP underlay (one AS per leaf) carrying the loopbacks, point-to-point links and client subnets; iBGP EVPN overlay in AS 65500 between loopbacks, with **both spines as route reflectors**; on each leaf a MAC-VRF (`mac-vrf-10`, EVI 10) bound to VXLAN VNI 10010 with the system loopback as VTEP. host1 and host2 sit in the same /24 on different leaves and reach each other only through the overlay |
 | **Streaming telemetry** | gNMI `stream`/`sample` subscriptions to interface counters, oper-state, BGP neighbor state, **EVPN routes received per overlay peer**, **VXLAN tunnel endpoints**, MAC-VRF MAC counts (local vs EVPN-learned) and control-plane CPU/memory on Nokia SR Linux. Leaf-only paths are subscribed on leaves only |
 | **Collector pipeline** | [gnmic](https://gnmic.openconfig.net) event processors that strip YANG module prefixes and turn state strings (`up`, `enable`, `established`) into numbers Prometheus can store and alert on |
 | **Alerting** | Rules for interface down (oper-down while admin-up, so a planned shutdown doesn't page), BGP session down (underlay and overlay), **EVPN peer established but sending no routes**, input errors, **collector down** and **per-device collection gaps** (a device that silently stops streaming) |
 | **Dashboards** | Provisioned Grafana dashboard: BGP and interface health, throughput, oper-state timeline, CPU, and an EVPN-VXLAN row (overlay sessions, remote VTEPs per leaf, EVPN routes per peer, MACs by learn type) |
-| **Testing** | CI validates configs with `promtool`/`amtool` and unit-tests the EVPN alert rule with `promtool test rules`, deploys the whole lab on a GitHub runner, and runs an end-to-end smoke test: 8 underlay and 8 overlay sessions up, host1 → host2 ping over VXLAN, exactly 2 EVPN routes (IMET + MAC) on every overlay session, and each leaf's VXLAN tunnel pointing at the other leaf's VTEP, all read back from gNMI telemetry in Prometheus. It then shuts spine1's end of a link, checks in Alertmanager's API that `InterfaceDown` (for leaf2's port, which is oper-down but admin-up) and `BgpSessionDown` arrive and that spine1's deliberately shut port raises no `InterfaceDown`, and checks the VXLAN ping still works through spine2 |
+| **Testing** | CI checks the Prometheus and Alertmanager configs with `promtool`/`amtool`, unit-tests `BgpSessionDown` and `EvpnPeerNoRoutes` with `promtool test rules`, checks the dashboard is valid JSON, deploys the whole lab on a GitHub runner, and runs an end-to-end smoke test: 8 underlay and 8 overlay sessions up, host1 → host2 ping over VXLAN, exactly 2 EVPN routes (IMET + MAC) on every overlay session, each leaf's VXLAN tunnel pointing at the other leaf's VTEP, MAC-VRF and CPU series present under the names the dashboard uses, and no alert but Watchdog pending or firing once the overlay is up, all read back from gNMI telemetry in Prometheus. It then shuts spine1's end of a link, checks in Alertmanager's API that `InterfaceDown` (for leaf2's port, which is oper-down but admin-up) and spine1's `BgpSessionDown` for leaf2 arrive and that spine1's deliberately shut port raises no `InterfaceDown`, and checks the VXLAN ping still works through spine2 |
 
 ## Run it
 
@@ -69,8 +69,10 @@ configs/*.cli                     SR Linux startup configs (eBGP underlay, iBGP 
 telemetry/gnmic.yml               targets, subscriptions, processors, Prometheus output
 telemetry/prometheus/rules.yml    alert rules
 telemetry/prometheus/rules_test.yml  promtool unit tests for the rules
+telemetry/alertmanager/           Alertmanager routing (webhook receiver commented out)
 telemetry/grafana/                datasource + dashboard provisioning
-scripts/                          smoke test, traffic generator, failure injection
+scripts/                          smoke test, alert check, traffic generator, failure injection
+.github/workflows/lab.yml         lint, then deploy the lab and run the checks above on every push
 ```
 
 ## Design notes
@@ -85,10 +87,7 @@ scripts/                          smoke test, traffic generator, failure injecti
 
 ## What has been verified
 
-| Claim | Status |
-|---|---|
-| Underlay, telemetry pipeline, alert path (`InterfaceDown`, `BgpSessionDown`, Watchdog) | Verified by the CI run on `main` before the EVPN change |
-| EVPN-VXLAN configs, gNMI paths, EVPN route counts, VTEP assertions, failover ping, `EvpnPeerNoRoutes` unit test | Written against SR Linux 24.10 documentation; **not yet run in CI** (no Docker on the authoring machine). Update this row after the first green run |
+Everything in the **Testing** row runs in the `lab` workflow on every push, on a GitHub-hosted runner with the real SR Linux images. The EVPN-VXLAN fabric (8 + 8 sessions, 2 EVPN routes per overlay session, VTEPs, host ping over VXLAN, ping still up through spine2 after the spine1 link break) has passed there since the commit that added it. The configs were written against SR Linux 24.10 documentation and have not been run on hardware.
 
 ## License
 

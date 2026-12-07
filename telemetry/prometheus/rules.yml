@@ -77,4 +77,4 @@ groups:
           severity: major
           team: observability
         annotations:
-          summary: "No telemetry from {{ $labels.source }} for over a minute"
+          summary: "{{ $labels.source }} has stopped streaming telemetry"

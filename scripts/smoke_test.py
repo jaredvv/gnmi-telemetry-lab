@@ -106,6 +106,28 @@ def build_checks(prom: str, ping: bool) -> dict[str, Callable[[], bool]]:
         except OSError:
             return False
 
+    def series_exist(metric: str, sources: set[str]) -> bool:
+        r = query(prom, f"count by (source) ({metric})")
+        return {s["metric"].get("source") for s in r} >= sources
+
+    def macvrf_counts() -> bool:
+        # The dashboard's MAC table panel reads this exact series and label.
+        r = query(prom, "gnmic_macvrf_network_instance_bridge_table_statistics_mac_type_active_entries")
+        return {s["metric"].get("source") for s in r} >= set(EXPECTED_VTEPS) and all(
+            s["metric"].get("mac_type_type") for s in r
+        )
+
+    def cpu_streaming() -> bool:
+        return series_exist("gnmic_platform_platform_control_cpu_total_instant", DEVICES)
+
+    def healthy_fabric_alert_free() -> bool:
+        # Once the overlay is up and carrying routes, nothing but Watchdog may be pending
+        # or firing. This is what catches a rule (e.g. EvpnPeerNoRoutes) that misfires
+        # against real SR Linux telemetry rather than the unit test's synthetic series.
+        if not (overlay_established() and query(prom, EVPN_RECEIVED)):
+            return False
+        return not query(prom, 'ALERTS{alertname!="Watchdog"}')
+
     def ping_across_fabric() -> bool:
         cmd = ["docker", "exec", "clab-telemetry-client1", "ping", "-c", "3", "-W", "1", "192.168.2.10"]
         return subprocess.run(cmd, capture_output=True).returncode == 0
@@ -124,6 +146,9 @@ def build_checks(prom: str, ping: bool) -> dict[str, Callable[[], bool]]:
         "each leaf has a VXLAN tunnel to the other leaf's VTEP": vxlan_tunnels,
         "alert rules loaded": rules_loaded,
         "Watchdog alert reaches Alertmanager": watchdog_in_alertmanager,
+        "MAC-VRF MAC counts by learn type from both leaves": macvrf_counts,
+        "control-plane CPU from every device": cpu_streaming,
+        "no alert pending or firing except Watchdog once the overlay is up": healthy_fabric_alert_free,
     }
     if ping:
         checks["client1 -> client2 ping across the fabric"] = ping_across_fabric
